@@ -44,7 +44,24 @@ struct SettingsView: View {
                     NavigationLink("Indicadores") { IndicatorsView() }
                 }
                 Section {
-                    Text("Lector OBD 2.0.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Reducir movimiento", isOn: Binding(get: { ctrl.reduceMotion }, set: { ctrl.reduceMotion = $0; ctrl.save() }))
+                        Text("Limita la cantidad de animaciones en la app").font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Tamaño de letra")
+                        Picker("Tamaño de letra", selection: Binding(get: { ctrl.fontSize }, set: { ctrl.fontSize = $0; ctrl.save() })) {
+                            Text("Más pequeño").tag(0)
+                            Text("Por defecto").tag(1)
+                            Text("Más grande").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                } header: {
+                    Text("Accesibilidad")
+                }
+                Section {
+                    Text("OBD Monitor 2.1.0 (Swift)").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .scrollContentBackground(.hidden)

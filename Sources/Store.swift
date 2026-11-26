@@ -22,6 +22,8 @@ final class Ctrl: ObservableObject {
     @Published var theme = 0          // 0 sistema, 1 claro, 2 oscuro
     @Published var freq = 1
     @Published var glass = 0.5        // 0 muy claro .. 1 tintado
+    @Published var reduceMotion = false
+    @Published var fontSize = 1       // 0 mas pequeño, 1 por defecto, 2 mas grande
     @Published var order: [String] = allPids.map { $0.id }
     @Published var enabled: Set<String> = Set(allPids.map { $0.id })
     @Published var supported: Set<String> = []
@@ -56,6 +58,8 @@ final class Ctrl: ObservableObject {
         theme = j["theme"] as? Int ?? 0
         freq = min(max(j["freq"] as? Int ?? 1, 0), 2)
         glass = min(max((j["glass"] as? NSNumber)?.doubleValue ?? 0.5, 0), 1)
+        reduceMotion = j["reduceMotion"] as? Bool ?? false
+        fontSize = min(max(j["fontSize"] as? Int ?? 1, 0), 2)
         if let o = j["order"] as? [String] { order = o.filter { id in allPids.contains { $0.id == id } } }
         for p in allPids where !order.contains(p.id) { order.append(p.id) }
         if let e = j["enabled"] as? [String] { enabled = Set(e) }
@@ -63,7 +67,7 @@ final class Ctrl: ObservableObject {
     }
 
     func save() {
-        var j: [String: Any] = ["theme": theme, "freq": freq, "glass": glass, "order": order, "enabled": Array(enabled)]
+        var j: [String: Any] = ["theme": theme, "freq": freq, "glass": glass, "reduceMotion": reduceMotion, "fontSize": fontSize, "order": order, "enabled": Array(enabled)]
         if let l = lastDevice { j["last"] = l }
         if let data = try? JSONSerialization.data(withJSONObject: j) {
             try? data.write(to: dir.appendingPathComponent("settings.json"))

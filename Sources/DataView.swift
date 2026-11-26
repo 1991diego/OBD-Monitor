@@ -4,6 +4,8 @@ import Charts
 struct DataView: View {
     @EnvironmentObject private var ctrl: Ctrl
     @State private var showDevices = false
+    @State private var showIndicators = false
+    @ScaledMetric(relativeTo: .largeTitle) private var bigNumber: CGFloat = 38
 
     var body: some View {
         NavigationStack {
@@ -43,7 +45,7 @@ struct DataView: View {
                                     Text(p.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                                         Text(fmt(ctrl.values[p.id], p.decimals))
-                                            .font(.system(size: 38, weight: .bold)).monospacedDigit()
+                                            .font(.system(size: bigNumber, weight: .bold)).monospacedDigit()
                                         Text(p.unit).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                                     }
                                 }
@@ -58,8 +60,22 @@ struct DataView: View {
             }
             .navigationTitle("Datos")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button { showIndicators = true } label: { Image(systemName: "checklist") }
+                        .accessibilityLabel("Editar indicadores")
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if ctrl.recording { Image(systemName: "circle.fill").foregroundStyle(.red) }
+                }
+            }
+            .sheet(isPresented: $showIndicators) {
+                NavigationStack {
+                    IndicatorsView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Listo") { showIndicators = false }
+                            }
+                        }
                 }
             }
             .sheet(isPresented: $showDevices) { DevicesView() }
