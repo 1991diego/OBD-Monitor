@@ -19,10 +19,13 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Generar iconos de la app
+      - name: Preparar icono de la app
         run: |
-          python3 tools/icon.py
+          D=Sources/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$D"
+          cp AppIcon.png "$D/AppIcon.png"
           echo '{"info":{"version":1,"author":"xcode"}}' > Sources/Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
 
       - name: Generar proyecto Xcode
         run: |
