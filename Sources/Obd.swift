@@ -1,0 +1,222 @@
+import Foundation
+
+struct ObdError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+struct Pid: Identifiable {
+    let id: String
+    let name: String
+    let unit: String
+    let cmd: String
+    let decimals: Int
+    let f: ([Int]) -> Double
+    init(_ id: String, _ name: String, _ unit: String, _ cmd: String, decimals: Int = 0, _ f: @escaping ([Int]) -> Double) {
+        self.id = id; self.name = name; self.unit = unit; self.cmd = cmd; self.decimals = decimals; self.f = f
+    }
+    var pidHex: String { String(cmd.dropFirst(2)) }
+}
+
+private func w(_ b: [Int]) -> Double { Double(b[0] * 256 + b[1]) }
+
+let allPids: [Pid] = [
+    Pid("rpm", "RPM", "rpm", "010C") { w($0) / 4 },
+    Pid("vel", "Velocidad", "km/h", "010D") { Double($0[0]) },
+    Pid("ref", "Refrigerante", "°C", "0105") { Double($0[0]) - 40 },
+    Pid("car", "Carga motor", "%", "0104") { Double($0[0]) * 100 / 255 },
+    Pid("adm", "Admisión", "°C", "010F") { Double($0[0]) - 40 },
+    Pid("tur", "Turbo", "kPa", "010B") { Double($0[0]) },
+    Pid("maf", "Caudal de aire", "g/s", "0110", decimals: 1) { w($0) / 100 },
+    Pid("ace", "Acelerador", "%", "0111") { Double($0[0]) * 100 / 255 },
+    Pid("rai", "Presión raíl", "bar", "0123") { w($0) * 10 / 100 },
+    Pid("vol", "Voltaje", "V", "0142", decimals: 1) { w($0) / 1000 },
+]
+
+func pidById(_ id: String) -> Pid { allPids.first { $0.id == id } ?? allPids[0] }
+
+struct Probe {
+    let did: String
+    let name: String
+    let unit: String
+    let div: Double
+}
+
+let probes: [Probe] = [
+    Probe(did: "4205", name: "Presión de turbo (DME)", unit: "kPa", div: 128),
+    Probe(did: "4AB0", name: "Presión de turbo objetivo", unit: "kPa", div: 256),
+    Probe(did: "4408", name: "Temperatura de aceite", unit: "°C", div: 10),
+    Probe(did: "56D7", name: "Presión raíl (DME)", unit: "bar", div: 50),
+]
+
+private let hexChars = Set("0123456789ABCDEF")
+
+private func hex2(_ v: Int) -> String {
+    let s = String(v, radix: 16, uppercase: true)
+    return s.count < 2 ? "0" + s : s
+}
+
+private func lines(_ raw: String) -> [String] {
+    raw.components(separatedBy: CharacterSet(charactersIn: "\r\n")).filter { !$0.isEmpty }
+}
+
+/// Cliente ELM327. Todo corre en el hilo principal; los comandos se encadenan en orden.
+@MainActor
+final class ObdClient {
+    let ble: Ble
+    var can = false
+    private var last: Task<String, Error>?
+
+    init(ble: Ble) { self.ble = ble }
+
+    func send(_ cmd: String, timeout: Int = 2000) async throws -> String {
+        let prev = last
+        let t = Task { () -> String in
+            _ = try? await prev?.value
+            return try await withCheckedThrowingContinuation { (c: CheckedContinuation<String, Error>) in
+                self.ble.send(cmd, timeout: timeout) { r in c.resume(with: r) }
+            }
+        }
+        last = t
+        return try await t.value
+    }
+
+    func initAdapter() async throws {
+        _ = try await send("ATZ", timeout: 3000)
+        for c in ["ATE0", "ATL0", "ATS0", "ATH0", "ATSP0"] { _ = try await send(c) }
+    }
+
+    func bytes(_ raw: String, _ prefix: String) -> [Int]? {
+        for l in lines(raw) {
+            if l.contains("SEARCH") { continue }
+            let h = String(l.uppercased().filter { hexChars.contains($0) })
+            if let r = h.range(of: prefix) {
+                let d = Array(h[r.upperBound...])
+                var out: [Int] = []
+                var k = 0
+                while k + 1 < d.count {
+                    if let v = Int(String(d[k...k + 1]), radix: 16) { out.append(v) }
+                    k += 2
+                }
+                return out
+            }
+        }
+        return nil
+    }
+
+    func supported() async -> Set<String> {
+        var s = Set<String>()
+        for base in [0x00, 0x20, 0x40] {
+            let cmd = "01" + hex2(base)
+            guard let r = try? await send(cmd, timeout: 8000) else { break }
+            guard let b = bytes(r, "41" + hex2(base)), b.count >= 4 else { break }
+            for i in 0..<32 {
+                if (b[i / 8] >> (7 - i % 8)) & 1 == 1 { s.insert("01" + hex2(base + i + 1)) }
+            }
+            if !s.contains("01" + hex2(base + 0x20)) { break }
+        }
+        if let p = try? await send("ATDPN") {
+            var d = String(p.filter { hexChars.contains($0) })
+            if d.hasPrefix("A") { d.removeFirst() }
+            if let f = d.first, let v = Int(String(f), radix: 16) { can = v >= 6 }
+        }
+        return s
+    }
+
+    func read(_ p: Pid) async throws -> Double? {
+        let r = try await send(p.cmd)
+        if let b = bytes(r, "41" + p.pidHex), !b.isEmpty {
+            return p.f(b + [0, 0, 0, 0])
+        }
+        if p.id == "vol" {
+            let v = try await send("ATRV")
+            if let rg = v.range(of: "[0-9]+\\.?[0-9]*", options: .regularExpression) { return Double(v[rg]) }
+        }
+        return nil
+    }
+
+    func readDtc() async throws -> [String] {
+        parseDtc(try await send("03", timeout: 6000), can: can)
+    }
+
+    func clearDtc() async throws {
+        _ = try await send("04", timeout: 6000)
+    }
+
+    /// Experimental: consultas UDS BMW a la centralita (cabecera 6F1).
+    func extended() async -> [String: String] {
+        var out: [String: String] = [:]
+        do {
+            _ = try await send("ATSH6F1")
+            _ = try await send("ATCRA612")
+            for p in probes {
+                let r = try await send("22" + p.did, timeout: 2500)
+                if let b = bytes(r, "62" + p.did), b.count >= 2 {
+                    out[p.did] = String(format: "%.1f", Double(b[0] * 256 + b[1]) / p.div)
+                } else {
+                    out[p.did] = ""
+                }
+            }
+        } catch {}
+        for c in ["ATAR", "ATD", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0"] { _ = try? await send(c) }
+        return out
+    }
+}
+
+func parseDtc(_ raw: String, can: Bool) -> [String] {
+    var codes: [String] = []
+    var cat = ""
+    for l0 in lines(raw) {
+        let l = l0.trimmingCharacters(in: .whitespaces)
+        if l.isEmpty || l.contains("NO DATA") || l.contains("SEARCH") || l.contains("?") { continue }
+        let noPrefix = l.replacingOccurrences(of: "^[0-9A-F]:", with: "", options: .regularExpression)
+        var h = String(noPrefix.uppercased().filter { hexChars.contains($0) })
+        if !l.contains(" ") && h.count <= 3 && !l.contains(":") { continue }
+        if h.hasPrefix("43") {
+            h.removeFirst(2)
+            if can && h.count >= 2 { h.removeFirst(2) }
+        }
+        cat += h
+    }
+    let s = Array(cat)
+    var i = 0
+    while i + 3 < s.count {
+        if let v = Int(String(s[i...i + 3]), radix: 16), v != 0 {
+            let t = ["P", "C", "B", "U"]
+            var tail = String(v & 0xFFF, radix: 16, uppercase: true)
+            while tail.count < 3 { tail = "0" + tail }
+            let code = t[(v >> 14) & 3] + String((v >> 12) & 3) + tail
+            if !codes.contains(code) { codes.append(code) }
+        }
+        i += 4
+    }
+    return codes
+}
+
+final class Demo {
+    let t0 = Date()
+    func value(_ id: String) -> Double {
+        let t = Date().timeIntervalSince(t0)
+        let w = (sin(t / 4) + 1) / 2
+        let w2 = (sin(t / 2.3 + 1) + 1) / 2
+        let n = Double.random(in: -0.5...0.5)
+        switch id {
+        case "rpm": return (800 + 2200 * w + 40 * n).rounded()
+        case "vel": return (20 + 90 * w).rounded()
+        case "ref": return 82 + 8 * w2
+        case "car": return 20 + 60 * w2
+        case "adm": return 28 + 10 * w
+        case "tur": return 100 + 120 * w2 * w
+        case "maf": return 5 + 40 * w2 + n
+        case "ace": return 10 + 70 * w2
+        case "rai": return 300 + 900 * w
+        case "vol": return 13.8 + 0.4 * n
+        default: return 0
+        }
+    }
+    func ext() -> [String: String] {
+        let sec = Double(Calendar.current.component(.second, from: Date()))
+        return ["4205": String(format: "%.1f", 100 + 100 * (sin(sec / 9) + 1) / 2), "4AB0": "180.0", "4408": "96.4", "56D7": "420.0"]
+    }
+    func dtcs() -> [String] { ["P0087", "P0299", "P0420", "P1234", "P2002"] }
+}
