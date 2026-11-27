@@ -95,7 +95,7 @@ struct SettingsView: View {
                 }
                 .rowBG()
                 Section {
-                    Text("OBD Monitor 2.2.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    Text("OBD Monitor 2.3.0 (Swift)").font(.caption).foregroundStyle(.secondary)
                 }
                 .rowBG()
             }
@@ -111,6 +111,19 @@ struct IndicatorsView: View {
 
     var body: some View {
         List {
+            Section {
+                Picker("Estilo de indicador", selection: Binding(get: { ctrl.indicatorStyle }, set: { ctrl.indicatorStyle = $0; ctrl.save() })) {
+                    Text("Esfera").tag(1)
+                    Text("Gráfica").tag(0)
+                    Text("Icono").tag(2)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Estilo de indicador")
+            } footer: {
+                Text("Esfera: tarjetas cuadradas con anillo. Gráfica: tarjetas anchas, con acceso a la gráfica. Icono: tarjetas cuadradas con el icono de cada dato.")
+            }
+            .rowBG()
             Section {
                 ForEach(ctrl.order, id: \.self) { id in
                     Toggle(isOn: Binding(

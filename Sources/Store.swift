@@ -24,6 +24,7 @@ final class Ctrl: ObservableObject {
     @Published var glass = 0.5        // 0 muy claro .. 1 tintado
     @Published var darkStyle = 0      // 0 oscuro (negro), 1 tenue (azul oscuro)
     @Published var imperial = false
+    @Published var indicatorStyle = 0 // 0 grafica (por defecto), 1 esfera, 2 icono
     @Published var pressure = 0       // 0 bar, 1 psi, 2 kPa
     @Published var fontSize = 1       // 0 mas pequeño, 1 por defecto, 2 mas grande
     @Published var order: [String] = allPids.map { $0.id }
@@ -74,6 +75,7 @@ final class Ctrl: ObservableObject {
         glass = min(max((j["glass"] as? NSNumber)?.doubleValue ?? 0.5, 0), 1)
         darkStyle = min(max(j["darkStyle"] as? Int ?? 0, 0), 1)
         imperial = j["imperial"] as? Bool ?? false
+        indicatorStyle = min(max(j["indicatorStyle"] as? Int ?? 0, 0), 2)
         pressure = min(max(j["pressure"] as? Int ?? 0, 0), 2)
         fontSize = min(max(j["fontSize"] as? Int ?? 1, 0), 2)
         if let o = j["order"] as? [String] { order = o.filter { id in allPids.contains { $0.id == id } } }
@@ -83,7 +85,7 @@ final class Ctrl: ObservableObject {
     }
 
     func save() {
-        var j: [String: Any] = ["theme": theme, "freq": freq, "glass": glass, "darkStyle": darkStyle, "imperial": imperial, "pressure": pressure, "fontSize": fontSize, "order": order, "enabled": Array(enabled)]
+        var j: [String: Any] = ["theme": theme, "freq": freq, "glass": glass, "darkStyle": darkStyle, "imperial": imperial, "indicatorStyle": indicatorStyle, "pressure": pressure, "fontSize": fontSize, "order": order, "enabled": Array(enabled)]
         if let l = lastDevice { j["last"] = l }
         if let data = try? JSONSerialization.data(withJSONObject: j) {
             try? data.write(to: dir.appendingPathComponent("settings.json"))

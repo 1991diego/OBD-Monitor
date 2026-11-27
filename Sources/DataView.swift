@@ -5,7 +5,15 @@ struct DataView: View {
     @EnvironmentObject private var ctrl: Ctrl
     @State private var showDevices = false
     @State private var showIndicators = false
-    @ScaledMetric(relativeTo: .largeTitle) private var bigNumber: CGFloat = 38
+
+    @ViewBuilder
+    private func tile(_ p: Pid) -> some View {
+        switch ctrl.indicatorStyle {
+        case 1: RingTile(pid: p)
+        case 2: IconTile(pid: p)
+        default: GraphTile(p: p)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -35,28 +43,15 @@ struct DataView: View {
                         }
                     }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 12) {
-                ForEach(ctrl.shown) { p in
-                    NavigationLink {
-                        GraphView(pid: p)
-                    } label: {
-                        GlassCard {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(p.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                        Text(ctrl.show(p, ctrl.values[p.id]))
-                                            .font(.system(size: bigNumber, weight: .bold)).monospacedDigit()
-                                        Text(ctrl.unitLabel(p)).font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                                Image(systemName: "chart.xyaxis.line").foregroundStyle(.secondary)
-                            }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: ctrl.indicatorStyle == 0 ? 300 : 160), spacing: 12, alignment: .top)], spacing: 12) {
+                    ForEach(ctrl.shown) { p in
+                        NavigationLink {
+                            GraphView(pid: p)
+                        } label: {
+                            tile(p)
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
-                }
                 }
                 if ctrl.conn == .on { ExtendedCard() }
             }
@@ -81,6 +76,29 @@ struct DataView: View {
                 }
             }
             .sheet(isPresented: $showDevices) { DevicesView() }
+        }
+    }
+}
+
+struct GraphTile: View {
+    @EnvironmentObject private var ctrl: Ctrl
+    let p: Pid
+    @ScaledMetric(relativeTo: .largeTitle) private var bigNumber: CGFloat = 38
+
+    var body: some View {
+        GlassCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(ctrl.show(p, ctrl.values[p.id]))
+                            .font(.system(size: bigNumber, weight: .bold)).monospacedDigit()
+                        Text(ctrl.unitLabel(p)).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Image(systemName: "chart.xyaxis.line").foregroundStyle(.secondary)
+            }
         }
     }
 }
