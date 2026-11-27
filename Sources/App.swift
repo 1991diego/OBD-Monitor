@@ -10,7 +10,7 @@ struct LectorOBDApp: App {
             RootView()
                 .environmentObject(ctrl)
                 .preferredColorScheme(ctrl.scheme)
-                .modifier(AccessibilityStyle(fontSize: ctrl.fontSize, reduceMotion: ctrl.reduceMotion))
+                .modifier(AccessibilityStyle(fontSize: ctrl.fontSize))
                 .task { await ctrl.load() }
                 .onChange(of: phase) { p in ctrl.foreground = (p == .active) }
         }
@@ -31,7 +31,6 @@ struct RootView: View {
 /// Aplica los ajustes de Accesibilidad a toda la app.
 struct AccessibilityStyle: ViewModifier {
     let fontSize: Int
-    let reduceMotion: Bool
     @Environment(\.dynamicTypeSize) private var system
 
     private var size: DynamicTypeSize {
@@ -44,8 +43,5 @@ struct AccessibilityStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .dynamicTypeSize(size)
-            .transaction { t in
-                if reduceMotion { t.animation = nil }
-            }
     }
 }

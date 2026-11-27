@@ -60,6 +60,14 @@ private func lines(_ raw: String) -> [String] {
     raw.components(separatedBy: CharacterSet(charactersIn: "\r\n")).filter { !$0.isEmpty }
 }
 
+struct AdapterInfo {
+    var version = "sin respuesta"
+    var description = "sin respuesta"
+    var protocolName = "sin respuesta"
+    var voltage = "sin respuesta"
+    var pids: [String] = []
+}
+
 /// Cliente ELM327. Todo corre en el hilo principal; los comandos se encadenan en orden.
 @MainActor
 final class ObdClient {
@@ -121,6 +129,23 @@ final class ObdClient {
             if let f = d.first, let v = Int(String(f), radix: 16) { can = v >= 6 }
         }
         return s
+    }
+
+    /// Solo lectura: pregunta al adaptador quien es y que protocolo usa.
+    func adapterInfo() async -> AdapterInfo {
+        func clean(_ r: String) -> String {
+            let t = lines(r).filter { !$0.contains("SEARCHING") }
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .joined(separator: " ")
+            return t.isEmpty ? "sin respuesta" : (t == "?" ? "no lo entiende (?)" : t)
+        }
+        var i = AdapterInfo()
+        if let r = try? await send("ATI") { i.version = clean(r) }
+        if let r = try? await send("AT@1") { i.description = clean(r) }
+        if let r = try? await send("ATDP") { i.protocolName = clean(r) }
+        if let r = try? await send("ATRV") { i.voltage = clean(r) }
+        i.pids = Array(await supported()).sorted()
+        return i
     }
 
     func read(_ p: Pid) async throws -> Double? {

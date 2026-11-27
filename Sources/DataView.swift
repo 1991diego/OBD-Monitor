@@ -35,6 +35,7 @@ struct DataView: View {
                         }
                     }
                 }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 12) {
                 ForEach(ctrl.shown) { p in
                     NavigationLink {
                         GraphView(pid: p)
@@ -44,9 +45,9 @@ struct DataView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                        Text(fmt(ctrl.values[p.id], p.decimals))
+                                        Text(ctrl.show(p, ctrl.values[p.id]))
                                             .font(.system(size: bigNumber, weight: .bold)).monospacedDigit()
-                                        Text(p.unit).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                                        Text(ctrl.unitLabel(p)).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
@@ -55,6 +56,7 @@ struct DataView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                }
                 }
                 if ctrl.conn == .on { ExtendedCard() }
             }
@@ -90,7 +92,9 @@ struct ExtendedCard: View {
     private func val(_ p: Probe) -> String {
         if ctrl.extValues.isEmpty { return "—" }
         let v = ctrl.extValues[p.did] ?? ""
-        return v.isEmpty ? "sin respuesta" : v.replacingOccurrences(of: ".", with: ",") + " " + p.unit
+        guard let d = Double(v) else { return "sin respuesta" }
+        let c = ctrl.units.convert(d, unit: p.unit, decimals: 1)
+        return fmt(c.value, c.decimals) + " " + c.unit
     }
 
     var body: some View {
@@ -149,12 +153,12 @@ struct GraphView: View {
         let h = ctrl.history[pid.id] ?? []
         Page {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(fmt(ctrl.values[pid.id], pid.decimals)).font(.system(size: 56, weight: .bold)).monospacedDigit()
-                Text(pid.unit).font(.title3).foregroundStyle(.secondary)
+                Text(ctrl.show(pid, ctrl.values[pid.id])).font(.system(size: 56, weight: .bold)).monospacedDigit()
+                Text(ctrl.unitLabel(pid)).font(.title3).foregroundStyle(.secondary)
                 Spacer()
             }
             .padding(.horizontal, 8)
-            GlassCard { LineChart(values: h).frame(height: 240) }
+            GlassCard { LineChart(values: h.map { ctrl.conv(pid, $0) }).frame(height: 240) }
             GlassCard {
                 HStack {
                     stat("Mín", h.min())
@@ -174,7 +178,7 @@ struct GraphView: View {
     private func stat(_ l: String, _ v: Double?) -> some View {
         VStack(spacing: 2) {
             Text(l).font(.footnote).foregroundStyle(.secondary)
-            Text(fmt(v, pid.decimals)).font(.title2.weight(.semibold)).monospacedDigit()
+            Text(ctrl.show(pid, v)).font(.title2.weight(.semibold)).monospacedDigit()
         }
     }
 }

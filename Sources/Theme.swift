@@ -8,22 +8,41 @@ extension Color {
 
 struct AppBackground: View {
     @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var ctrl: Ctrl
     var body: some View {
         let dark = scheme == .dark
         ZStack {
-            LinearGradient(colors: dark ? [Color(hex: 0x0B1220), .black] : [Color(hex: 0xE6EEFB), Color(hex: 0xF2F2F7)],
-                           startPoint: .top, endPoint: .bottom)
-            GeometryReader { g in
-                Circle().fill(Color.blue.opacity(dark ? 0.22 : 0.16))
-                    .frame(width: 280, height: 280).blur(radius: 70)
-                    .position(x: g.size.width * 0.8, y: g.size.height * 0.18)
-                Circle().fill(Color.purple.opacity(dark ? 0.16 : 0.10))
-                    .frame(width: 260, height: 260).blur(radius: 70)
-                    .position(x: g.size.width * 0.1, y: g.size.height * 0.62)
+            if dark {
+                // Oscuro = negro puro. Tenue = azul oscuro suave.
+                (ctrl.darkStyle == 1 ? Color(hex: 0x151C27) : Color.black)
+            } else {
+                LinearGradient(colors: [Color(hex: 0xE6EEFB), Color(hex: 0xF2F2F7)],
+                               startPoint: .top, endPoint: .bottom)
+                GeometryReader { g in
+                    Circle().fill(Color.blue.opacity(0.16))
+                        .frame(width: 280, height: 280).blur(radius: 70)
+                        .position(x: g.size.width * 0.8, y: g.size.height * 0.18)
+                    Circle().fill(Color.purple.opacity(0.10))
+                        .frame(width: 260, height: 260).blur(radius: 70)
+                        .position(x: g.size.width * 0.1, y: g.size.height * 0.62)
+                }
             }
         }
         .ignoresSafeArea()
     }
+}
+
+/// Fondo de las filas de las listas en modo oscuro (segun Tenue / Oscuro).
+struct RowBG: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var ctrl: Ctrl
+    func body(content: Content) -> some View {
+        content.listRowBackground(scheme == .dark ? ctrl.rowColor : nil)
+    }
+}
+
+extension View {
+    func rowBG() -> some View { modifier(RowBG()) }
 }
 
 extension View {

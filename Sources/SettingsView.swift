@@ -14,6 +14,19 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                .rowBG()
+                if ctrl.theme == 2 {
+                    Section {
+                        Picker("Tema oscuro", selection: Binding(get: { ctrl.darkStyle }, set: { ctrl.darkStyle = $0; ctrl.save() })) {
+                            Text("Tenue").tag(1)
+                            Text("Oscuro").tag(0)
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Tema oscuro")
+                    }
+                    .rowBG()
+                }
                 Section {
                     Picker("Frecuencia", selection: Binding(get: { ctrl.freq }, set: { ctrl.freq = $0; ctrl.save() })) {
                         Text("0,3 s").tag(0)
@@ -26,28 +39,42 @@ struct SettingsView: View {
                 } footer: {
                     Text("Más rápido refresca más, pero algunos adaptadores baratos se saturan.")
                 }
+                .rowBG()
                 Section {
-                    VStack(spacing: 4) {
-                        Slider(value: $ctrl.glass, in: 0...1) { editing in
-                            if !editing { ctrl.save() }
+                    Picker("Sistema", selection: Binding(get: { ctrl.imperial ? 1 : 0 }, set: { ctrl.imperial = ($0 == 1); ctrl.save() })) {
+                        Text("Métrico").tag(0)
+                        Text("Imperial").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Presión")
+                        Picker("Presión", selection: Binding(get: { ctrl.pressure }, set: { ctrl.pressure = $0; ctrl.save() })) {
+                            Text("bar").tag(0)
+                            Text("psi").tag(1)
+                            Text("kPa").tag(2)
                         }
-                        HStack {
-                            Text("Muy claro").font(.caption).foregroundStyle(.secondary)
-                            Spacer()
-                            Text("Tintado").font(.caption).foregroundStyle(.secondary)
-                        }
+                        .pickerStyle(.segmented)
+                    }
+                } header: {
+                    Text("Unidades")
+                } footer: {
+                    Text("Métrico: km/h, °C, g/s. Imperial: mph, °F, lb/min. La presión (turbo y raíl) se elige aparte.")
+                }
+                .rowBG()
+                Section {
+                    Slider(value: $ctrl.glass, in: 0...1) { editing in
+                        if !editing { ctrl.save() }
+                    }
+                    HStack {
+                        Text("Muy claro").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Tintado").font(.caption).foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Transparencia del cristal")
                 }
+                .rowBG()
                 Section {
-                    NavigationLink("Indicadores") { IndicatorsView() }
-                }
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle("Reducir movimiento", isOn: Binding(get: { ctrl.reduceMotion }, set: { ctrl.reduceMotion = $0; ctrl.save() }))
-                        Text("Limita la cantidad de animaciones en la app").font(.caption).foregroundStyle(.secondary)
-                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Tamaño de letra")
                         Picker("Tamaño de letra", selection: Binding(get: { ctrl.fontSize }, set: { ctrl.fontSize = $0; ctrl.save() })) {
@@ -60,9 +87,17 @@ struct SettingsView: View {
                 } header: {
                     Text("Accesibilidad")
                 }
+                .rowBG()
                 Section {
-                    Text("OBD Monitor 2.1.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    NavigationLink("Info del adaptador") { AdapterInfoView() }
+                } footer: {
+                    Text("Solo lee: pregunta al adaptador quién es y qué protocolo usa.")
                 }
+                .rowBG()
+                Section {
+                    Text("OBD Monitor 2.2.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                }
+                .rowBG()
             }
             .scrollContentBackground(.hidden)
             .background(AppBackground())
@@ -99,6 +134,7 @@ struct IndicatorsView: View {
             } header: {
                 Text("Marca y arrastra para ordenar")
             }
+            .rowBG()
         }
         .environment(\.editMode, .constant(.active))
         .scrollContentBackground(.hidden)
