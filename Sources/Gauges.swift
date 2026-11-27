@@ -56,10 +56,20 @@ struct PidIcon: View {
     var body: some View {
         Group {
             switch id {
-            case "tur", "ace", "adm":
-                PolyIcon(paths: id == "tur" ? turboPaths : (id == "ace" ? pedalPaths : manifoldPaths))
+            case "tur", "adm":
+                PolyIcon(paths: id == "tur" ? turboPaths : manifoldPaths)
                     .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.06), lineCap: .round, lineJoin: .round))
                     .frame(width: size, height: size)
+            case "vel":
+                PolyIcon(paths: speedPaths)
+                    .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.05), lineCap: .round, lineJoin: .round))
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Text("KM/H")
+                            .font(.system(size: size * 0.13, weight: .heavy))
+                            .foregroundStyle(.blue)
+                            .offset(y: size * 0.14)
+                    )
             case "ref":
                 // termometro con ondas (como el testigo del cuadro)
                 VStack(spacing: -size * 0.12) {
