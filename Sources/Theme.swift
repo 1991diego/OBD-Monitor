@@ -88,6 +88,19 @@ struct GlassCard<Content: View>: View {
     }
 }
 
+/// Titulo de pestaña en cabecera propia (misma posicion que "Datos").
+struct PageTitle: View {
+    let text: String
+    init(_ t: String) { text = t }
+    var body: some View {
+        HStack {
+            Text(text).font(.largeTitle.bold())
+            Spacer()
+        }
+        .padding(.top, 2)
+    }
+}
+
 struct Page<Content: View>: View {
     private let content: Content
     init(@ViewBuilder _ content: () -> Content) { self.content = content() }

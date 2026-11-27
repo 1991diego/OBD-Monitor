@@ -20,6 +20,7 @@ struct TripsView: View {
         let secs = ctrl.recording ? Int(Date().timeIntervalSince(ctrl.recStart)) : 0
         NavigationStack {
             Page {
+                PageTitle("Trayectos")
                 GlassCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(ctrl.recording
@@ -64,7 +65,7 @@ struct TripsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .navigationTitle("Trayectos")
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear { files = ctrl.trips() }
         }
     }

@@ -28,7 +28,7 @@ struct AdapterInfoView: View {
     }
 
     private func pidName(_ cmd: String) -> String {
-        allPids.first { $0.cmd == cmd }?.name ?? ""
+        allPids.first { $0.cmd == cmd }?.name ?? stdPidNames[cmd.uppercased()] ?? "Sin nombre estándar"
     }
 
     var body: some View {

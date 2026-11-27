@@ -28,6 +28,7 @@ struct FaultsView: View {
         let connected = ctrl.conn == .on
         NavigationStack {
             Page {
+                PageTitle("Fallos del motor")
                 GlassCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(connected ? "Lee los códigos de avería guardados en la centralita del motor." : "Conecta con el adaptador (o usa el modo demo) para leer fallos.")
@@ -69,7 +70,7 @@ struct FaultsView: View {
                         .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
             }
-            .navigationTitle("Fallos del motor")
+            .toolbar(.hidden, for: .navigationBar)
             .alert("¿Borrar fallos?", isPresented: $confirmClear) {
                 Button("Cancelar", role: .cancel) {}
                 Button("Borrar", role: .destructive) { Task { await clear() } }

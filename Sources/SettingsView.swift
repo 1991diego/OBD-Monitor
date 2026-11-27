@@ -6,6 +6,10 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                PageTitle("Ajustes")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0))
                 Section("Tema") {
                     Picker("Tema", selection: Binding(get: { ctrl.theme }, set: { ctrl.theme = $0; ctrl.save() })) {
                         Text("Sistema").tag(0)
@@ -62,19 +66,17 @@ struct SettingsView: View {
                 }
                 .rowBG()
                 Section {
-                    Slider(value: $ctrl.glass, in: 0...1) { editing in
-                        if !editing { ctrl.save() }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Transparencia del cristal")
+                        Slider(value: $ctrl.glass, in: 0...1) { editing in
+                            if !editing { ctrl.save() }
+                        }
+                        HStack {
+                            Text("Muy claro").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Text("Tintado").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                    HStack {
-                        Text("Muy claro").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Tintado").font(.caption).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Transparencia del cristal")
-                }
-                .rowBG()
-                Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Tamaño de letra")
                         Picker("Tamaño de letra", selection: Binding(get: { ctrl.fontSize }, set: { ctrl.fontSize = $0; ctrl.save() })) {
@@ -96,6 +98,9 @@ struct SettingsView: View {
                     Text("Mientras estás conectado al coche, la pantalla no se apaga. Gasta más batería.")
                 }
                 .rowBG()
+                if UIApplication.shared.supportsAlternateIcons {
+                    IconPickerSection()
+                }
                 Section {
                     NavigationLink("Info del adaptador") { AdapterInfoView() }
                 } footer: {
@@ -103,13 +108,13 @@ struct SettingsView: View {
                 }
                 .rowBG()
                 Section {
-                    Text("OBD Monitor 2.6.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    Text("OBD Monitor 2.7.0 (Swift)").font(.caption).foregroundStyle(.secondary)
                 }
                 .rowBG()
             }
             .scrollContentBackground(.hidden)
             .background(AppBackground())
-            .navigationTitle("Ajustes")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }
@@ -162,5 +167,52 @@ struct IndicatorsView: View {
         .background(AppBackground())
         .navigationTitle("Indicadores")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Selector del icono de la app (iconos alternativos de iOS).
+struct IconPickerSection: View {
+    @State private var current: String? = UIApplication.shared.alternateIconName
+    @State private var err: String?
+
+    private let options: [(name: String?, title: String, image: String)] = [
+        (nil, "Llanta dorada", "IconoLlanta"),
+        ("AppIconVelocimetro", "Velocímetro", "IconoVelocimetro"),
+    ]
+
+    private func pick(_ n: String?) {
+        guard n != current else { return }
+        err = nil
+        UIApplication.shared.setAlternateIconName(n) { e in
+            DispatchQueue.main.async {
+                if let e = e { err = "No se pudo cambiar el icono: \(e.localizedDescription)" }
+                else { current = n }
+            }
+        }
+    }
+
+    var body: some View {
+        Section {
+            ForEach(options, id: \.title) { o in
+                Button { pick(o.name) } label: {
+                    HStack(spacing: 14) {
+                        Image(o.image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Text(o.title).foregroundStyle(.primary)
+                        Spacer()
+                        if current == o.name { Image(systemName: "checkmark").foregroundStyle(.blue) }
+                    }
+                }
+            }
+            if let e = err { Text(e).font(.caption).foregroundStyle(.red) }
+        } header: {
+            Text("Icono de la app")
+        } footer: {
+            Text("iOS enseña un aviso al cambiar el icono. Es normal.")
+        }
+        .rowBG()
     }
 }
