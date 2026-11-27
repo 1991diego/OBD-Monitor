@@ -1,0 +1,114 @@
+import SwiftUI
+
+struct AdapterInfoView: View {
+    @EnvironmentObject private var ctrl: Ctrl
+    @State private var info: AdapterInfo?
+    @State private var loading = false
+    @State private var benching = false
+    @State private var bench: String?
+
+    private var ready: Bool { ctrl.conn == .on && !ctrl.isDemo }
+
+    private func load() async {
+        loading = true
+        info = await ctrl.readAdapterInfo()
+        loading = false
+    }
+
+    private func runBench() async {
+        benching = true
+        let r = await ctrl.benchmark()
+        if r.reads == 0 || r.secs <= 0 {
+            bench = "sin respuesta"
+        } else {
+            let rps = Double(r.reads) / r.secs
+            bench = fmt(rps, 1) + " por segundo (" + fmt(1000 / rps, 0) + " ms cada una)"
+        }
+        benching = false
+    }
+
+    private func pidName(_ cmd: String) -> String {
+        allPids.first { $0.cmd == cmd }?.name ?? ""
+    }
+
+    var body: some View {
+        List {
+            if !ready {
+                Section {
+                    Text(ctrl.isDemo ? "No disponible en modo demo. Conecta el adaptador al coche." : "Conecta el adaptador para ver su información.")
+                        .foregroundStyle(.secondary)
+                }
+                .rowBG()
+            } else {
+                Section {
+                    Button {
+                        Task { await load() }
+                    } label: {
+                        HStack {
+                            Text(info == nil ? "Consultar adaptador" : "Consultar de nuevo")
+                            Spacer()
+                            if loading { ProgressView() }
+                        }
+                    }
+                    .disabled(loading)
+                } footer: {
+                    Text("Solo lee. No escribe nada en el coche.")
+                }
+                .rowBG()
+                Section {
+                    Button {
+                        Task { await runBench() }
+                    } label: {
+                        HStack {
+                            Text(benching ? "Midiendo…" : "Medir velocidad de lectura (5 s)")
+                            Spacer()
+                            if benching { ProgressView() }
+                        }
+                    }
+                    .disabled(benching || loading)
+                    if let b = bench {
+                        LabeledContent("Lecturas", value: b)
+                    }
+                } header: {
+                    Text("Velocidad")
+                } footer: {
+                    Text("Pide los indicadores activos durante 5 segundos y cuenta cuántas lecturas completa. Solo lee.")
+                }
+                .rowBG()
+                if let i = info {
+                    Section {
+                        LabeledContent("Versión (ATI)", value: i.version)
+                        LabeledContent("Descripción (AT@1)", value: i.description)
+                        LabeledContent("Protocolo del coche", value: i.protocolName)
+                        LabeledContent("Voltaje que ve", value: i.voltage)
+                    } header: {
+                        Text("Adaptador")
+                    } footer: {
+                        Text("Muchos adaptadores baratos dicen ser ELM327 v1.5 o v2.1 sin serlo. Si la descripción no responde, suele ser un clónico. Para lectura de motor sirve igual.")
+                    }
+                    .rowBG()
+                    Section {
+                        if i.pids.isEmpty {
+                            Text("El coche no ha respondido.").foregroundStyle(.secondary)
+                        }
+                        ForEach(i.pids, id: \.self) { c in
+                            HStack {
+                                Text(c).font(.system(.body, design: .monospaced))
+                                Spacer()
+                                Text(pidName(c)).foregroundStyle(.secondary)
+                            }
+                        }
+                    } header: {
+                        Text("Datos que soporta tu coche (\(i.pids.count))")
+                    }
+                    .rowBG()
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
+        .navigationTitle("Info del adaptador")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if ready && info == nil { await load() } }
+    }
+}

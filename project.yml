@@ -1,4 +1,4 @@
-name: LectorOBD
+name: OBDMonitor
 options:
   bundleIdPrefix: dev.diego
   deploymentTarget:
@@ -6,18 +6,18 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.3.0"
+    MARKETING_VERSION: "2.4.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) USE_LIQUID_GLASS"
 targets:
-  LectorOBD:
+  OBDMonitor:
     type: application
     platform: iOS
     sources: [Sources]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.diego.lector_obd
+        PRODUCT_BUNDLE_IDENTIFIER: dev.diego.obdmonitor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     info:
