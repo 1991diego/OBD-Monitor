@@ -1,0 +1,76 @@
+name: Build iOS Swift (unsigned IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Elegir el Xcode mas reciente
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          echo "Xcode: $X"
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: Preparar iconos de la app
+        run: |
+          A=Sources/Assets.xcassets
+          mkdir -p "$A"
+          echo '{"info":{"version":1,"author":"xcode"}}' > "$A/Contents.json"
+          D="$A/AppIcon.appiconset"
+          mkdir -p "$D"
+          cp AppIcon.png "$D/AppIcon.png"
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
+          # icono alternativo: archivos sueltos dentro de la app (declarados en project.yml)
+          mkdir -p Sources/AltIcons
+          sips -z 120 120 AppIconVelocimetro.png --out "Sources/AltIcons/AltIconVelocimetro60@2x.png" >/dev/null
+          sips -z 180 180 AppIconVelocimetro.png --out "Sources/AltIcons/AltIconVelocimetro60@3x.png" >/dev/null
+          ls -l Sources/AltIcons
+          # miniaturas para el selector de Ajustes
+          for P in "AppIcon:IconoLlanta" "AppIconVelocimetro:IconoVelocimetro"; do
+            SRC="${P%%:*}"; NAME="${P##*:}"
+            D="$A/$NAME.imageset"
+            mkdir -p "$D"
+            sips -Z 256 "$SRC.png" --out "$D/$NAME.png" >/dev/null
+            echo '{"images":[{"filename":"'"$NAME"'.png","idiom":"universal"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
+          done
+
+      - name: Generar proyecto Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build (sin firma)
+        shell: bash
+        run: |
+          xcodebuild -project OBDMonitor.xcodeproj -scheme OBDMonitor -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -60
+
+      - name: Empaquetar IPA
+        run: |
+          rm -rf Payload OBDMonitor.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/OBDMonitor.app Payload/
+          zip -qry OBDMonitor.ipa Payload
+          ls -lh OBDMonitor.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OBDMonitor-ipa
+          path: OBDMonitor.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log

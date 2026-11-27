@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.6.0"
+    MARKETING_VERSION: "2.7.1"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) USE_LIQUID_GLASS"
@@ -28,6 +28,11 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSBluetoothAlwaysUsageDescription: OBD Monitor usa Bluetooth para conectar con el adaptador OBD de tu coche.
         UILaunchScreen: {}
+        CFBundleIcons:
+          CFBundleAlternateIcons:
+            AppIconVelocimetro:
+              CFBundleIconFiles: [AltIconVelocimetro60]
+              UIPrerenderedIcon: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiredDeviceCapabilities: [arm64, bluetooth-le]
         ITSAppUsesNonExemptEncryption: false
