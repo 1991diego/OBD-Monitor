@@ -60,6 +60,10 @@ struct PidIcon: View {
                 PolyIcon(paths: id == "tur" ? turboPaths : manifoldPaths)
                     .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.06), lineCap: .round, lineJoin: .round))
                     .frame(width: size, height: size)
+            case "rai":
+                PolyIcon(paths: railPaths)
+                    .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.06), lineCap: .round, lineJoin: .round))
+                    .frame(width: size, height: size)
             case "vel":
                 PolyIcon(paths: speedPaths)
                     .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.05), lineCap: .round, lineJoin: .round))

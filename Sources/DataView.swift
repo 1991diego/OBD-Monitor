@@ -18,6 +18,16 @@ struct DataView: View {
     var body: some View {
         NavigationStack {
             Page {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Datos").font(.largeTitle.bold())
+                    if ctrl.recording { Image(systemName: "circle.fill").foregroundStyle(.red).font(.caption) }
+                    Spacer()
+                    Button { showIndicators = true } label: {
+                        Image(systemName: "checklist").font(.title2)
+                    }
+                    .accessibilityLabel("Editar indicadores")
+                }
+                .padding(.top, 2)
                 GlassCard {
                     HStack(spacing: 12) {
                         Image(systemName: "antenna.radiowaves.left.and.right")
@@ -34,15 +44,6 @@ struct DataView: View {
                         }
                     }
                 }
-                if ctrl.conn == .off || ctrl.conn == .error {
-                    GlassCard {
-                        HStack {
-                            Text("Prueba la app sin coche").foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Modo demo") { ctrl.startDemo() }
-                        }
-                    }
-                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: ctrl.indicatorStyle == 0 ? 300 : 160), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(ctrl.shown) { p in
                         NavigationLink {
@@ -55,16 +56,7 @@ struct DataView: View {
                 }
                 if ctrl.conn == .on { ExtendedCard() }
             }
-            .navigationTitle("Datos")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button { showIndicators = true } label: { Image(systemName: "checklist") }
-                        .accessibilityLabel("Editar indicadores")
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if ctrl.recording { Image(systemName: "circle.fill").foregroundStyle(.red) }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showIndicators) {
                 NavigationStack {
                     IndicatorsView()

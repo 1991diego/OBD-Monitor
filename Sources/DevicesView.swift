@@ -50,6 +50,14 @@ struct DevicesView: View {
                 if let e = err { Text(e) }
                 Section {
                     Button {
+                        ctrl.startDemo()
+                        dismiss()
+                    } label: {
+                        Label("Modo demo (sin coche)", systemImage: "play.circle")
+                    }
+                } header: { Text("Probar la app") } footer: { Text("Datos simulados, para ver cómo funciona sin el adaptador.") }
+                Section {
+                    Button {
                         Task { await scan() }
                     } label: {
                         HStack {
@@ -83,7 +91,7 @@ struct DevicesView: View {
                     .foregroundStyle(.primary)
                 }
             }
-            .navigationTitle("Elige tu adaptador")
+            .navigationTitle("Conectar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) { Button("Cerrar") { dismiss() } }

@@ -46,7 +46,7 @@ final class Ctrl: ObservableObject {
     @Published var darkStyle = 0      // 0 oscuro (negro), 1 tenue (azul oscuro)
     @Published var imperial = false
     @Published var keepAwake = true   // pantalla siempre encendida mientras esta conectado
-    @Published var indicatorStyle = 0 // 0 grafica (por defecto), 1 esfera, 2 icono
+    @Published var indicatorStyle = 2 // 0 numeros, 1 esfera, 2 iconos (por defecto)
     @Published var pressure = 0       // 0 bar, 1 psi, 2 kPa
     @Published var fontSize = 1       // 0 mas pequeño, 1 por defecto, 2 mas grande
     @Published var order: [String] = allPids.map { $0.id }
@@ -101,7 +101,7 @@ final class Ctrl: ObservableObject {
         imperial = j["imperial"] as? Bool ?? false
         keepAwake = j["keepAwake"] as? Bool ?? true
         applyIdle()
-        indicatorStyle = min(max(j["indicatorStyle"] as? Int ?? 0, 0), 2)
+        indicatorStyle = min(max(j["indicatorStyle"] as? Int ?? 2, 0), 2)
         pressure = min(max(j["pressure"] as? Int ?? 0, 0), 2)
         fontSize = min(max(j["fontSize"] as? Int ?? 1, 0), 2)
         if let o = j["order"] as? [String] { order = o.filter { id in allPids.contains { $0.id == id } } }
