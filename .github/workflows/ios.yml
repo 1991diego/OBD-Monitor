@@ -35,23 +35,23 @@ jobs:
       - name: Build (sin firma)
         shell: bash
         run: |
-          xcodebuild -project LectorOBD.xcodeproj -scheme LectorOBD -configuration Release \
+          xcodebuild -project OBDMonitor.xcodeproj -scheme OBDMonitor -configuration Release \
             -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | tail -60
 
       - name: Empaquetar IPA
         run: |
-          rm -rf Payload LectorOBD.ipa
+          rm -rf Payload OBDMonitor.ipa
           mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/LectorOBD.app Payload/
-          zip -qry LectorOBD.ipa Payload
-          ls -lh LectorOBD.ipa
+          cp -R build/Build/Products/Release-iphoneos/OBDMonitor.app Payload/
+          zip -qry OBDMonitor.ipa Payload
+          ls -lh OBDMonitor.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LectorOBD-ipa
-          path: LectorOBD.ipa
+          name: OBDMonitor-ipa
+          path: OBDMonitor.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
