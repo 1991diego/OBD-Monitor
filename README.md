@@ -1,4 +1,4 @@
-# Lector OBD (iPhone, Swift/SwiftUI)
+# OBD Monitor (iPhone, Swift/SwiftUI)
 
 App nativa para iPhone: lector OBD-II por Bluetooth LE (BMW E91). SwiftUI + CoreBluetooth.
 El proyecto Xcode se genera con XcodeGen (project.yml) en GitHub Actions; no hay .xcodeproj en el repo.
