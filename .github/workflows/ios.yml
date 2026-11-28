@@ -28,19 +28,6 @@ jobs:
           mkdir -p "$D"
           cp AppIcon.png "$D/AppIcon.png"
           echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
-          # icono alternativo: archivos sueltos dentro de la app (declarados en project.yml)
-          mkdir -p Sources/AltIcons
-          sips -z 120 120 AppIconVelocimetro.png --out "Sources/AltIcons/AltIconVelocimetro60@2x.png" >/dev/null
-          sips -z 180 180 AppIconVelocimetro.png --out "Sources/AltIcons/AltIconVelocimetro60@3x.png" >/dev/null
-          ls -l Sources/AltIcons
-          # miniaturas para el selector de Ajustes
-          for P in "AppIcon:IconoLlanta" "AppIconVelocimetro:IconoVelocimetro"; do
-            SRC="${P%%:*}"; NAME="${P##*:}"
-            D="$A/$NAME.imageset"
-            mkdir -p "$D"
-            sips -Z 256 "$SRC.png" --out "$D/$NAME.png" >/dev/null
-            echo '{"images":[{"filename":"'"$NAME"'.png","idiom":"universal"}],"info":{"version":1,"author":"xcode"}}' > "$D/Contents.json"
-          done
 
       - name: Generar proyecto Xcode
         run: |
