@@ -50,7 +50,7 @@ final class Ctrl: ObservableObject {
     @Published var pressure = 0       // 0 bar, 1 psi, 2 kPa
     @Published var fontSize = 1       // 0 mas pequeño, 1 por defecto, 2 mas grande
     @Published var order: [String] = allPids.map { $0.id }
-    @Published var enabled: Set<String> = Set(allPids.map { $0.id })
+    @Published var enabled: Set<String> = defaultEnabledIds
     @Published var supported: Set<String> = []
     @Published var extValues: [String: String] = [:]
     @Published var recording = false
@@ -79,6 +79,7 @@ final class Ctrl: ObservableObject {
     /// Valor de un indicador en las unidades elegidas, ya formateado.
     func show(_ p: Pid, _ v: Double?) -> String {
         guard let v = v else { return "—" }
+        if v.isNaN { return "NO DATA" }
         let c = units.convert(v, unit: p.unit, decimals: p.decimals)
         return fmt(c.value, c.decimals)
     }
@@ -86,7 +87,7 @@ final class Ctrl: ObservableObject {
     func unitLabel(_ p: Pid) -> String { units.convert(0, unit: p.unit, decimals: p.decimals).unit }
 
     var shown: [Pid] {
-        order.filter { enabled.contains($0) && (isDemo || supported.contains($0)) }.map { pidById($0) }
+        order.filter { enabled.contains($0) && (isDemo || !pidById($0).gated || supported.contains($0)) }.map { pidById($0) }
     }
 
     // MARK: Ajustes (mismo formato settings.json que la versión Flutter)
@@ -193,6 +194,7 @@ final class Ctrl: ObservableObject {
                     var v: Double?
                     if isDemo { v = demo.value(p.id) } else { v = try await client.read(p) }
                     if let v = v { fresh[p.id] = v }
+                    else if !p.gated { fresh[p.id] = Double.nan }
                 }
             } catch {
                 inCycle = false
@@ -208,10 +210,12 @@ final class Ctrl: ObservableObject {
             for p in due {
                 if let v = fresh[p.id] {
                     vals[p.id] = v
-                    var h = hist[p.id] ?? []
-                    h.append(v)
-                    if h.count > 120 { h.removeFirst() }
-                    hist[p.id] = h
+                    if !v.isNaN {
+                        var h = hist[p.id] ?? []
+                        h.append(v)
+                        if h.count > 120 { h.removeFirst() }
+                        hist[p.id] = h
+                    }
                 } else {
                     vals.removeValue(forKey: p.id)
                 }
@@ -248,7 +252,7 @@ final class Ctrl: ObservableObject {
         guard let h = recHandle else { return }
         let t = Date().timeIntervalSince(recStart)
         let cols = recCols.map { id -> String in
-            guard let v = vals[id] else { return "" }
+            guard let v = vals[id], !v.isNaN else { return "" }
             return String(format: "%.\(pidById(id).decimals + 1)f", v)
         }
         let line = ([String(format: "%.1f", t)] + cols).joined(separator: ",") + "\n"
@@ -297,6 +301,19 @@ final class Ctrl: ObservableObject {
         defer { busy = false }
         try? await Task.sleep(nanoseconds: 500_000_000)
         return await client.adapterInfo()
+    }
+
+    /// Sondeo de PIDs diésel: respuesta cruda, solo lectura.
+    func probeDiesel() async -> [(cmd: String, raw: String)] {
+        busy = true
+        defer { busy = false }
+        var w = 0
+        while inCycle && w < 30 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            w += 1
+        }
+        let cmds = ["0123", "0124", "0125", "012C", "012D", "0159", "0169", "016D", "016E", "0170", "0178", "017A", "017B", "017C", "0183"]
+        return await client.probe(cmds)
     }
 
     /// Mide cuantas lecturas completa el adaptador en unos segundos (solo lee).

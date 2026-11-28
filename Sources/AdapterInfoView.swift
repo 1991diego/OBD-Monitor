@@ -6,6 +6,8 @@ struct AdapterInfoView: View {
     @State private var loading = false
     @State private var benching = false
     @State private var bench: String?
+    @State private var probing = false
+    @State private var probeOut: [(cmd: String, raw: String)] = []
 
     private var ready: Bool { ctrl.conn == .on && !ctrl.isDemo }
 
@@ -25,6 +27,12 @@ struct AdapterInfoView: View {
             bench = fmt(rps, 1) + " por segundo (" + fmt(1000 / rps, 0) + " ms cada una)"
         }
         benching = false
+    }
+
+    private func runProbe() async {
+        probing = true
+        probeOut = await ctrl.probeDiesel()
+        probing = false
     }
 
     private func pidName(_ cmd: String) -> String {
@@ -73,6 +81,34 @@ struct AdapterInfoView: View {
                     Text("Velocidad")
                 } footer: {
                     Text("Pide los indicadores activos durante 5 segundos y cuenta cuántas lecturas completa. Solo lee.")
+                }
+                .rowBG()
+                Section {
+                    Button {
+                        Task { await runProbe() }
+                    } label: {
+                        HStack {
+                            Text(probing ? "Sondeando…" : "Sondear PIDs diésel")
+                            Spacer()
+                            if probing { ProgressView() }
+                        }
+                    }
+                    .disabled(probing || loading || benching)
+                    ForEach(probeOut, id: \.cmd) { r in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(r.cmd).font(.system(.body, design: .monospaced))
+                                Spacer()
+                                Text(stdPidNames[r.cmd] ?? "").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text(r.raw).font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(r.raw == "NO DATA" ? .secondary : .primary)
+                        }
+                    }
+                } header: {
+                    Text("Sondeo diésel")
+                } footer: {
+                    Text("Pregunta al coche por PIDs de diésel (raíl, EGR, escape, DPF, lambda) y enseña la respuesta cruda. Solo lee.")
                 }
                 .rowBG()
                 if let i = info {

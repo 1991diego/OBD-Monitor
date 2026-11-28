@@ -14,12 +14,22 @@ func gaugeRange(_ id: String) -> ClosedRange<Double> {
     case "ace": return 0...100
     case "rai": return 0...2000    // bar
     case "vol": return 10...16
+    case "amb": return -10...50
+    case "bar": return 80...110
+    case "ped": return 0...100
+    case "run": return 0...120
+    case "dra": return 0...2000
+    case "dbo": return 0...300
+    case "de1", "de2", "de3": return 0...800
+    case "ddp": return 0...30
+    case "egc", "ega": return 0...100
+    case "la1", "la2": return 0...3
     default: return 0...100
     }
 }
 
 func gaugeFraction(_ id: String, _ v: Double?) -> Double {
-    guard let v = v else { return 0 }
+    guard let v = v, !v.isNaN else { return 0 }
     let r = gaugeRange(id)
     return min(max((v - r.lowerBound) / (r.upperBound - r.lowerBound), 0), 1)
 }
@@ -60,7 +70,7 @@ struct PidIcon: View {
                 PolyIcon(paths: id == "tur" ? turboPaths : manifoldPaths)
                     .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.06), lineCap: .round, lineJoin: .round))
                     .frame(width: size, height: size)
-            case "rai":
+            case "rai", "dra":
                 PolyIcon(paths: railPaths)
                     .stroke(Color.blue, style: StrokeStyle(lineWidth: max(2, size * 0.06), lineCap: .round, lineJoin: .round))
                     .frame(width: size, height: size)
@@ -100,6 +110,15 @@ struct PidIcon: View {
         case "ace": return ["pedal.accelerator", "arrow.down.right.circle"]
         case "rai": return ["drop.fill", "drop"]
         case "vol": return ["minus.plus.batteryblock", "battery.100", "bolt.fill"]
+        case "amb": return ["thermometer.sun", "thermometer"]
+        case "bar": return ["barometer", "gauge"]
+        case "ped": return ["pedal.accelerator", "arrow.down.right.circle"]
+        case "run": return ["timer", "clock"]
+        case "dbo": return ["wind", "gauge"]
+        case "de1", "de2", "de3": return ["flame", "thermometer.high"]
+        case "ddp": return ["line.3.horizontal.decrease.circle", "gauge"]
+        case "egc", "ega": return ["arrow.triangle.2.circlepath", "arrow.2.circlepath"]
+        case "la1", "la2": return ["lines.measurement.horizontal", "waveform.path.ecg"]
         default: return ["circle.dashed"]
         }
     }

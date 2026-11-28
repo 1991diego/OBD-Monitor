@@ -12,8 +12,14 @@ struct Pid: Identifiable {
     let cmd: String
     let decimals: Int
     let f: ([Int]) -> Double
-    init(_ id: String, _ name: String, _ unit: String, _ cmd: String, decimals: Int = 0, _ f: @escaping ([Int]) -> Double) {
-        self.id = id; self.name = name; self.unit = unit; self.cmd = cmd; self.decimals = decimals; self.f = f
+    /// Si es falso, el indicador no depende del mapa de PIDs del coche: se pide igual y muestra NO DATA si no responde.
+    let gated: Bool
+    /// Bytes de datos de respuestas largas (varias tramas). 0 = respuesta corta de siempre.
+    let len: Int
+    let fallbacks: [Pid]
+    init(_ id: String, _ name: String, _ unit: String, _ cmd: String, decimals: Int = 0, gated: Bool = true, len: Int = 0, fallbacks: [Pid] = [], _ f: @escaping ([Int]) -> Double) {
+        self.id = id; self.name = name; self.unit = unit; self.cmd = cmd; self.decimals = decimals
+        self.gated = gated; self.len = len; self.fallbacks = fallbacks; self.f = f
     }
     var pidHex: String { String(cmd.dropFirst(2)) }
 }
@@ -31,7 +37,32 @@ let allPids: [Pid] = [
     Pid("ace", "Acelerador", "%", "0111") { Double($0[0]) * 100 / 255 },
     Pid("rai", "Presión raíl", "bar", "0123") { w($0) * 10 / 100 },
     Pid("vol", "Voltaje", "V", "0142", decimals: 1) { w($0) / 1000 },
+    // Nuevos en 2.8 (desactivados por defecto)
+    Pid("amb", "Temp. exterior", "°C", "0146") { Double($0[0]) - 40 },
+    Pid("bar", "Presión barométrica", "kPa", "0133") { Double($0[0]) },
+    Pid("ped", "Pedal acelerador", "%", "0149") { Double($0[0]) * 100 / 255 },
+    Pid("run", "Tiempo en marcha", "min", "011F", decimals: 1) { w($0) / 60 },
+    // Diésel (fórmulas SAE J1979 sin verificar en coche)
+    Pid("dra", "Raíl diésel", "bar", "0123", gated: false,
+        fallbacks: [Pid("dra2", "", "bar", "016D", len: 5) { Double($0[3] * 256 + $0[4]) * 10 / 100 },
+                    Pid("dra3", "", "bar", "0159") { w($0) * 10 / 100 }]) { w($0) * 10 / 100 },
+    Pid("dbo", "Sobrealimentación", "kPa", "0170", decimals: 1, gated: false, len: 5) { Double($0[3] * 256 + $0[4]) / 32 },
+    Pid("de1", "Escape 1", "°C", "0178", decimals: 1, gated: false, len: 7) { Double($0[1] * 256 + $0[2]) / 10 - 40 },
+    Pid("de2", "Escape 2", "°C", "0178", decimals: 1, gated: false, len: 7) { Double($0[3] * 256 + $0[4]) / 10 - 40 },
+    Pid("de3", "Escape 3", "°C", "0178", decimals: 1, gated: false, len: 7) { Double($0[5] * 256 + $0[6]) / 10 - 40 },
+    Pid("ddp", "DPF presión dif.", "kPa", "017A", decimals: 2, gated: false, len: 3) {
+        let v = $0[1] * 256 + $0[2]
+        return Double(v >= 32768 ? v - 65536 : v) / 100
+    },
+    Pid("egc", "EGR ordenada", "%", "012C", gated: false,
+        fallbacks: [Pid("egc2", "", "%", "0169", len: 3) { Double($0[1]) * 100 / 255 }]) { Double($0[0]) * 100 / 255 },
+    Pid("ega", "EGR real", "%", "0169", gated: false, len: 3) { Double($0[2]) * 100 / 255 },
+    Pid("la1", "Lambda B1S1", "λ", "0124", decimals: 2, gated: false) { w($0) * 2 / 65536 },
+    Pid("la2", "Lambda B1S2", "λ", "0125", decimals: 2, gated: false) { w($0) * 2 / 65536 },
 ]
+
+/// Indicadores activados de serie (los de antes de 2.8).
+let defaultEnabledIds: Set<String> = ["rpm", "vel", "ref", "car", "adm", "tur", "maf", "ace", "rai", "vol"]
 
 func pidById(_ id: String) -> Pid { allPids.first { $0.id == id } ?? allPids[0] }
 
@@ -110,6 +141,22 @@ let stdPidNames: [String: String] = [
     "015E": "Consumo de combustible",
     "0159": "Presión absoluta del raíl",
     "0160": "PIDs soportados 61-80",
+    "0161": "Par motor pedido por el conductor",
+    "0162": "Par motor real",
+    "0163": "Par de referencia del motor",
+    "0164": "Datos del par motor",
+    "0169": "Control de EGR (diésel)",
+    "016D": "Control de presión del raíl",
+    "016E": "Control de presión de inyección",
+    "0170": "Control de presión de sobrealimentación",
+    "0174": "Sensor de posición del turbo",
+    "0178": "Temperatura de escape banco 1",
+    "017A": "Filtro de partículas DPF banco 1",
+    "017B": "Filtro de partículas DPF banco 2",
+    "017C": "Temperatura del DPF banco 1",
+    "0183": "Sensor de NOx",
+    "0124": "Lambda B1S1 (banda ancha)",
+    "0125": "Lambda B1S2 (banda ancha)",
     "0180": "PIDs soportados 81-A0",
     "01A0": "PIDs soportados A1-C0",
     "01C0": "PIDs soportados C1-E0",
@@ -167,9 +214,34 @@ final class ObdClient {
         return nil
     }
 
+    /// Une las tramas de una respuesta larga ("0: ...", "1: ...") y devuelve los datos tras el prefijo.
+    func payload(_ raw: String, _ prefix: String, len: Int) -> [Int]? {
+        var joined = ""
+        for l0 in lines(raw) {
+            let l = l0.trimmingCharacters(in: .whitespaces).uppercased()
+            if l.isEmpty || l.contains("SEARCH") || l.contains("NO DATA") || l.contains("STOPPED") || l.contains("?") || l.contains("ERROR") { continue }
+            var t = l
+            if t.count >= 2, t[t.index(t.startIndex, offsetBy: 1)] == ":" { t.removeFirst(2) }
+            else if !t.contains(" ") && t.count <= 3 { continue }
+            joined += t.filter { hexChars.contains($0) }
+        }
+        guard let r = joined.range(of: prefix) else { return nil }
+        let d = Array(joined[r.upperBound...])
+        var out: [Int] = []
+        var k = 0
+        while k + 1 < d.count {
+            if let v = Int(String(d[k...k + 1]), radix: 16) { out.append(v) }
+            k += 2
+        }
+        if len > 0 && out.count > len { out = Array(out[0..<len]) }
+        return out
+    }
+
+    private var rawCache: [String: (Date, String)] = [:]
+
     func supported() async -> Set<String> {
         var s = Set<String>()
-        for base in [0x00, 0x20, 0x40] {
+        for base in [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0] {
             let cmd = "01" + hex2(base)
             guard let r = try? await send(cmd, timeout: 8000) else { break }
             guard let b = bytes(r, "41" + hex2(base)), b.count >= 4 else { break }
@@ -216,8 +288,37 @@ final class ObdClient {
     }
 
     func read(_ p: Pid) async throws -> Double? {
-        let r = try await send(p.cmd)
-        if let b = bytes(r, "41" + p.pidHex), !b.isEmpty {
+        if let v = try await readOne(p) { return v }
+        for fb in p.fallbacks {
+            if let v = try await readOne(fb) { return v }
+        }
+        return nil
+    }
+
+    /// Pide varios PIDs sin interpretar y devuelve la respuesta tal cual (solo lectura).
+    func probe(_ cmds: [String]) async -> [(cmd: String, raw: String)] {
+        var out: [(cmd: String, raw: String)] = []
+        for c in cmds {
+            let r = (try? await send(c, timeout: 3000)) ?? ""
+            let t = lines(r).filter { !$0.contains("SEARCHING") }
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .joined(separator: " | ")
+            out.append((c, t.isEmpty || t.contains("NO DATA") || t.contains("?") ? "NO DATA" : t))
+        }
+        return out
+    }
+
+    private func readOne(_ p: Pid) async throws -> Double? {
+        let r: String
+        if p.len > 0, let c = rawCache[p.cmd], Date().timeIntervalSince(c.0) < 0.3 {
+            r = c.1
+        } else {
+            r = try await send(p.cmd)
+            if p.len > 0 { rawCache[p.cmd] = (Date(), r) }
+        }
+        let b: [Int]? = p.len > 0 ? payload(r, "41" + p.pidHex, len: p.len) : bytes(r, "41" + p.pidHex)
+        if let b = b, !b.isEmpty {
+            if p.len > 0 && b.count < p.len { return nil }
             return p.f(b + [0, 0, 0, 0])
         }
         if p.id == "vol" {
@@ -303,6 +404,20 @@ final class Demo {
         case "ace": return 10 + 70 * w2
         case "rai": return 300 + 900 * w
         case "vol": return 13.8 + 0.4 * n
+        case "amb": return 14 + 0.3 * n
+        case "bar": return 101
+        case "ped": return 8 + 60 * w2
+        case "run": return 12 + t / 60
+        case "dra": return 3000 + 12000 * w
+        case "dbo": return 100 + 90 * w2 * w
+        case "de1": return 110 + 40 * w
+        case "de2": return 100 + 30 * w
+        case "de3": return 70 + 20 * w
+        case "ddp": return 0.2 + 0.3 * w2
+        case "egc": return 10 + 25 * w2
+        case "ega": return 9 + 24 * w2
+        case "la1": return 1.4 + 0.5 * w
+        case "la2": return 1.6 + 0.3 * w2
         default: return 0
         }
     }

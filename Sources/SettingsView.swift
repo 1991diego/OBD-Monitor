@@ -98,7 +98,6 @@ struct SettingsView: View {
                     Text("Mientras estás conectado al coche, la pantalla no se apaga. Gasta más batería.")
                 }
                 .rowBG()
-                IconPickerSection()
                 Section {
                     NavigationLink("Info del adaptador") { AdapterInfoView() }
                 } footer: {
@@ -106,7 +105,7 @@ struct SettingsView: View {
                 }
                 .rowBG()
                 Section {
-                    Text("OBD Monitor 2.7.1 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    Text("OBD Monitor 2.8.0 (Swift)").font(.caption).foregroundStyle(.secondary)
                 }
                 .rowBG()
             }
@@ -145,7 +144,7 @@ struct IndicatorsView: View {
                         })) {
                         VStack(alignment: .leading) {
                             Text(pidById(id).name)
-                            if !ctrl.isDemo && ctrl.conn == .on && !ctrl.supported.contains(id) {
+                            if !ctrl.isDemo && ctrl.conn == .on && pidById(id).gated && !ctrl.supported.contains(id) {
                                 Text("Tu coche no lo soporta").font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -165,56 +164,5 @@ struct IndicatorsView: View {
         .background(AppBackground())
         .navigationTitle("Indicadores")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Selector del icono de la app (iconos alternativos de iOS).
-struct IconPickerSection: View {
-    @State private var current: String? = UIApplication.shared.alternateIconName
-    @State private var err: String?
-
-    private let options: [(name: String?, title: String, image: String)] = [
-        (nil, "Llanta dorada", "IconoLlanta"),
-        ("AppIconVelocimetro", "Velocímetro", "IconoVelocimetro"),
-    ]
-
-    private func pick(_ n: String?) {
-        guard n != current, UIApplication.shared.supportsAlternateIcons else { return }
-        err = nil
-        UIApplication.shared.setAlternateIconName(n) { e in
-            DispatchQueue.main.async {
-                if let e = e { err = "No se pudo cambiar el icono: \(e.localizedDescription)" }
-                else { current = n }
-            }
-        }
-    }
-
-    var body: some View {
-        Section {
-            ForEach(options, id: \.title) { o in
-                Button { pick(o.name) } label: {
-                    HStack(spacing: 14) {
-                        Image(o.image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 52, height: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        Text(o.title).foregroundStyle(.primary)
-                        Spacer()
-                        if current == o.name { Image(systemName: "checkmark").foregroundStyle(.blue) }
-                    }
-                }
-            }
-            if let e = err { Text(e).font(.caption).foregroundStyle(.red) }
-        } header: {
-            Text("Icono de la app")
-        } footer: {
-            if UIApplication.shared.supportsAlternateIcons {
-                Text("iOS enseña un aviso al cambiar el icono. Es normal.")
-            } else {
-                Text("Esta instalación no trae el icono alternativo, así que el cambio no está disponible. Avisa a quien mantiene la app.")
-            }
-        }
-        .rowBG()
     }
 }
