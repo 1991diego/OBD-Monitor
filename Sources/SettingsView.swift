@@ -105,7 +105,7 @@ struct SettingsView: View {
                 }
                 .rowBG()
                 Section {
-                    Text("OBD Monitor 2.8.0 (Swift)").font(.caption).foregroundStyle(.secondary)
+                    Text("OBD Monitor 2.8.1 (Swift)").font(.caption).foregroundStyle(.secondary)
                 }
                 .rowBG()
             }

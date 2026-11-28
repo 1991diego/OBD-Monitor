@@ -162,6 +162,21 @@ let stdPidNames: [String: String] = [
     "01C0": "PIDs soportados C1-E0",
 ]
 
+/// Nombre del coche por el código de tipo BMW (posiciones 4-7 del VIN). Solo se nombran códigos comprobados.
+let bmwTypeNames: [String: String] = [
+    "VU31": "Serie 3",   // E91, VIN de Diego
+    "1S51": "Serie 1",   // F20, VIN de la novia de Diego
+]
+
+func carNameFor(vin: String) -> String {
+    guard vin.count == 17 else { return "" }
+    if vin.hasPrefix("WB") {
+        let t = String(vin.dropFirst(3).prefix(4))
+        return bmwTypeNames[t] ?? "BMW (tipo \(t))"
+    }
+    return "Coche (VIN …\(vin.suffix(6)))"
+}
+
 struct AdapterInfo {
     var version = "sin respuesta"
     var description = "sin respuesta"
@@ -326,6 +341,14 @@ final class ObdClient {
             if let rg = v.range(of: "[0-9]+\\.?[0-9]*", options: .regularExpression) { return Double(v[rg]) }
         }
         return nil
+    }
+
+    /// VIN (modo 09 PID 02). Solo lectura. Vacío si el coche no lo da.
+    func readVin() async -> String {
+        guard let r = try? await send("0902", timeout: 4000),
+              let b = payload(r, "4902", len: 0), b.count > 1 else { return "" }
+        let chars = b.dropFirst().prefix(17).filter { $0 >= 48 && $0 <= 90 }.map { Character(UnicodeScalar(UInt8($0))) }
+        return chars.count == 17 ? String(chars) : ""
     }
 
     func readDtc() async throws -> [String] {

@@ -21,6 +21,10 @@ struct DataView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Datos").font(.largeTitle.bold())
                     if ctrl.recording { Image(systemName: "circle.fill").foregroundStyle(.red).font(.caption) }
+                    if !ctrl.carName.isEmpty {
+                        Text(ctrl.carName).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7).padding(.leading, 6)
+                    }
                     Spacer()
                     Button { showIndicators = true } label: {
                         Image(systemName: "checklist").font(.title2)

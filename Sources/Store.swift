@@ -52,6 +52,7 @@ final class Ctrl: ObservableObject {
     @Published var order: [String] = allPids.map { $0.id }
     @Published var enabled: Set<String> = defaultEnabledIds
     @Published var supported: Set<String> = []
+    @Published var carName = ""
     @Published var extValues: [String: String] = [:]
     @Published var recording = false
     var lastDevice: String?
@@ -127,6 +128,7 @@ final class Ctrl: ObservableObject {
     func startDemo() {
         generation += 1
         isDemo = true
+        carName = ""
         conn = .on
         status = "Modo demo"
         supported = Set(allPids.map { $0.id })
@@ -155,6 +157,7 @@ final class Ctrl: ObservableObject {
                 return
             }
             supported = Set(allPids.filter { s.contains($0.cmd) || $0.id == "vol" }.map { $0.id })
+            carName = carNameFor(vin: await client.readVin())
             lastDevice = address
             save()
             conn = .on
@@ -172,6 +175,7 @@ final class Ctrl: ObservableObject {
         if recording { _ = stopRecording() }
         ble.close()
         isDemo = false
+        carName = ""
         conn = .off
         status = "Sin conectar"
     }
